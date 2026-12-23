@@ -126,7 +126,7 @@ async def test_what_was_pressed_before_it_listened_does_nothing(telegram, output
     runtime = Runtime(tmp_path, [bot], platform=build_test_platform(), service_output=output)
     await runtime.start()
     try:
-        await until(lambda: bot.settings.asking)
+        await until(lambda: any(call["timeout"] for call in telegram.sent("getUpdates")))  # past the backlog
         telegram.press(HOME, "new")
         await until(lambda: output.presses)
     finally:
@@ -259,3 +259,14 @@ def test_exports_the_messenger(tmp_path):
     platform: Platform = build_test_platform(tmp_path)
     (exported,) = peripherals(platform)
     assert isinstance(exported, TelegramMessenger) and exported.key == "telegram"
+
+
+async def test_a_chat_that_asked_is_allowed_by_adding_it_as_it_is(bot, telegram):
+    asking = TelegramMessenger.Settings.model_json_schema()["properties"]["asking"]
+    telegram.write(STRANGER, "/start")
+    await until(lambda: bot.settings.asking)
+    values = bot.settings.model_dump()
+    await bot.output.runtime.update_settings(bot, {asking["addsTo"]: values["chats"] + values["asking"]})
+    assert bot.settings.asking == []
+    allowed = bot.settings.chats[-1]
+    assert (allowed.id, allowed.name, allowed.can_control) == ("99", "Eve", False)

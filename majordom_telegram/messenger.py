@@ -63,7 +63,7 @@ class TelegramMessenger(Messenger["TelegramMessenger.Settings"]):
             [],
             title="Chats that asked",
             description="Send /start to the bot from a chat to see it here, then add it above.",
-            json_schema_extra={Extra.read_only: True},
+            json_schema_extra={Extra.read_only: True, Extra.adds_to: "chats"},
         )
 
     def __init__(self, server: str = API):
