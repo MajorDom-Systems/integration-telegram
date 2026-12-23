@@ -10,9 +10,9 @@ from majordom_integration_sdk.testing import build_test_platform
 from majordom_telegram import TelegramMessenger, messenger, peripherals
 from majordom_telegram.api import TelegramApi, TelegramUnreachable
 from majordom_telegram.messenger import _fit
+from majordom_telegram.testing import TOKEN
 
 from .conftest import COURIERS, HOME, until
-from .fake_telegram import TOKEN
 
 STRANGER = {"id": 99, "type": "private", "first_name": "Eve"}
 OPEN = Message(text="Delivery", buttons=[MessageButton(id="abc", label="Open gates")])

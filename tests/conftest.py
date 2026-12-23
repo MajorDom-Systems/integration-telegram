@@ -7,8 +7,7 @@ from majordom_integration_sdk.testing import RecordingServiceOutput, build_test_
 
 from majordom_telegram import TelegramMessenger, messenger
 from majordom_telegram.messenger import AllowedChat
-
-from .fake_telegram import TOKEN, FakeTelegram
+from majordom_telegram.testing import TOKEN, FakeTelegram
 
 HOME, COURIERS = {"id": 11, "type": "private", "first_name": "Ann"}, {"id": -22, "type": "group", "title": "Couriers"}
 

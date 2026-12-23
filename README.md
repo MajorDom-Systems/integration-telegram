@@ -45,4 +45,4 @@ poetry install && poetry run poe install
 poetry run poe check
 ```
 
-The tests run against a stand-in for Telegram's server (`tests/fake_telegram.py`): no bot, no network.
+The tests run against a stand-in for Telegram's server (`majordom_telegram/testing.py`): no bot, no network.
