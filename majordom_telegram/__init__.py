@@ -2,11 +2,11 @@
 
 from majordom_integration_sdk import Peripheral, Platform
 
-from .messenger import TelegramMessenger
+from .service import MessageError, TelegramService
 
 
 def peripherals(platform: Platform) -> list[Peripheral]:
-    return [TelegramMessenger()]
+    return [TelegramService()]
 
 
-__all__ = ["TelegramMessenger", "peripherals"]
+__all__ = ["MessageError", "TelegramService", "peripherals"]

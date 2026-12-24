@@ -19,8 +19,8 @@ the buttons control the home. It works away from home without MajorDom's servers
 Telegram for news itself.
 
 Built for the **MajorDom Hub** on the
-[MajorDom Integration SDK](https://github.com/MajorDom-Systems/integration-sdk). The entry point is `TelegramMessenger`
-(`majordom_telegram/messenger.py`), a `Messenger`.
+[MajorDom Integration SDK](https://github.com/MajorDom-Systems/integration-sdk). The entry point is `TelegramService`
+(`majordom_telegram/service.py`), a `Peripheral`: the Hub calls its `send_message`, giving each button something to run.
 
 ## Set it up
 
@@ -28,20 +28,16 @@ Built for the **MajorDom Hub** on the
 2. In MajorDom, open Telegram's settings and paste the token.
 3. Open your bot in Telegram and press Start, or add it to a group and send `/start` there. The chat appears in the
    settings under "Chats that asked", with its ID.
-4. Add it to "Allowed chats". Turn on "Control menu" for a chat that may control the whole home with `/menu`.
+4. Add it to "Allowed chats".
 
 Everybody in an allowed chat can press the buttons sent there. Telegram can read what bots send and receive.
 
 ## What it guarantees
 
-- A press or a command from any other chat never reaches the Hub.
+- A press from any other chat runs nothing.
+- Of a message's buttons one runs, once, and none after they expire or the Hub restarts.
 - What was pressed while the Hub couldn't listen is dropped, so an old press never opens a gate later.
 - The token is never logged, and the Hub never shows it again.
-
-## Status
-
-Not released yet: it needs the services of MajorDom Integration SDK 0.6.8, which isn't out. Until then its dependencies
-can't be installed from PyPI, and its checks can't pass.
 
 ## Development
 
