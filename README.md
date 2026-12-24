@@ -20,7 +20,8 @@ Telegram for news itself.
 
 Built for the **MajorDom Hub** on the
 [MajorDom Integration SDK](https://github.com/MajorDom-Systems/integration-sdk). The entry point is `TelegramService`
-(`majordom_telegram/service.py`), a `Peripheral`: the Hub calls its `send_message`, giving each button something to run.
+(`majordom_telegram/service.py`), a `Peripheral`. It adds one action to the Hub's automations, a Telegram message
+(`majordom_telegram/automations.py`).
 
 ## Set it up
 

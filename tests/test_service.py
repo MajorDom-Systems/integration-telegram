@@ -108,6 +108,17 @@ async def test_a_press_runs_its_button_and_says_how_it_ended(bot, telegram, open
     assert len(telegram.sent("answerCallbackQuery")) == 1
 
 
+async def test_waits_for_a_button_that_takes_longer_than_telegram(bot, telegram):
+    async def opens() -> tuple[bool, str]:
+        await until(lambda: telegram.sent("editMessageText"))
+        await asyncio.sleep(0.05)
+        return True, "Done"
+
+    await bot.send_message("Delivery", chats=["11"], buttons=[("Open gates", opens)])
+    telegram.press(HOME, buttons(telegram)["Open gates"])
+    await until(lambda: "Open gates: done" in texts(telegram))
+
+
 async def test_a_failure_is_told_with_a_sound(bot, telegram, opens):
     opens.return_value = (False, "No answer, please check")
     await bot.send_message("Delivery", chats=["11"], buttons=[("Open gates", opens)])

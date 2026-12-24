@@ -11,6 +11,7 @@ from majordom_integration_sdk import SettingsExtraField as Extra
 from pydantic import BaseModel, Field
 
 from .api import API, TelegramApi, TelegramRefused, TelegramUnreachable
+from .automations import MessageAutomations
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +142,10 @@ class TelegramService(Peripheral["TelegramService.Settings"]):
 
     # Messages
 
+    def add_automations(self, host: Any):
+        """Called by the Hub as it loads the integration, with its `AutomationHost`."""
+        MessageAutomations(host, self.send_message)
+
     async def send_message(
         self,
         text: str,
@@ -245,10 +250,12 @@ class TelegramService(Peripheral["TelegramService.Settings"]):
     async def _run(self, offer: _Offer, button: str, chat: str, message: int, by: str):
         label, run = offer.buttons[button]
         logger.info(f"{by} pressed {label!r}")
-        async with asyncio.TaskGroup() as group:
-            running = asyncio.ensure_future(run())  # not held up by a slow Telegram
-            group.create_task(self._close(offer, f"{offer.text}\n\n{label}: {by}"))
-        has_worked, ending = running.result()
+        running = asyncio.ensure_future(run())  # not held up by a slow Telegram
+        try:
+            await self._close(offer, f"{offer.text}\n\n{label}: {by}")
+            has_worked, ending = await running
+        finally:
+            running.cancel()
         await self._send(chat, f"{label}: {ending[:1].lower()}{ending[1:]}", is_silent=has_worked, reply_to=message)
 
     async def _refuse(self, chat: str, message: int):
