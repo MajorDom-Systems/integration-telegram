@@ -30,15 +30,31 @@ class MessageAutomations:
         class TelegramMessageAction(host.Action):
             """A message from the home's Telegram bot. Everybody in the chat may press its buttons."""
 
-            text: str = Field(min_length=1, max_length=1000)
-            chats: list[str] | None = None  # their ids in the settings; null: every allowed chat, later ones too
-            buttons: list[host.ActionButton] = Field([], max_length=MAX_BUTTONS)  # one of them works, once
-            buttons_expire_seconds: int = Field(3600, ge=60, le=86_400)
-            camera_id: UUID | None = None  # the device whose picture, taken as it is sent, goes with it
-            is_silent: bool = False
+            text: str = Field(title="Text", min_length=1, max_length=1000)
+            chats: list[str] | None = Field(  # later ones too without
+                None,
+                title="Chat IDs",
+                description="From Telegram's settings.",
+                json_schema_extra={"nullTitle": "Every allowed chat"},
+            )
+            buttons: list[host.ActionButton] = Field(
+                [], title="Buttons", description="One of them works, once.", max_length=MAX_BUTTONS
+            )
+            buttons_expire_seconds: int = Field(3600, title="Buttons work for, in seconds", ge=60, le=86_400)
+            camera_id: UUID | None = Field(  # its device; the picture is taken as the message is sent
+                None, title="Picture from", json_schema_extra={"picker": "camera", "nullTitle": "No picture"}
+            )
+            is_silent: bool = Field(False, title="Without a sound")
 
         self.action: type[BaseModel] = TelegramMessageAction
-        host.add_action(TelegramMessageAction, self.send)
+        host.add_action(
+            TelegramMessageAction,
+            self.send,
+            title="Telegram message",
+            icon="paperplane",
+            summary="Telegram: {text}",
+            is_security=False,  # it only tells; what a button opens is up to who presses it
+        )
 
     async def send(self, action: Any):
         self._count(action.text)

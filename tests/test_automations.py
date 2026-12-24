@@ -27,11 +27,12 @@ class Host:
 
     def __init__(self):
         self.actions: dict[type[BaseModel], Any] = {}
+        self.shown: dict[str, Any] = {}
         self.run = AsyncMock(return_value=(True, "Done"))
         self.take_picture = AsyncMock(return_value=b"jpeg")
 
-    def add_action(self, action: type[BaseModel], execute: Any):
-        self.actions[action] = execute
+    def add_action(self, action: type[BaseModel], execute: Any, **shown: Any):
+        self.actions[action], self.shown = execute, shown
 
 
 @pytest.fixture
@@ -120,4 +121,8 @@ async def test_a_slow_picture_follows(host, send, execute, monkeypatch):
 
 def test_the_service_adds_its_action(host):
     TelegramService().add_automations(host)
-    assert [action.__name__ for action in host.actions] == ["TelegramMessageAction"]
+    ((action, _),) = host.actions.items()
+    assert (action.__name__, host.shown["title"]) == ("TelegramMessageAction", "Telegram message")
+    fields = action.model_json_schema()["properties"]
+    assert all("title" in field for field in fields.values())
+    assert fields["camera_id"]["picker"] == "camera"
