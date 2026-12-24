@@ -38,6 +38,11 @@ Everybody in an allowed chat can press the buttons sent there. Telegram can read
 - What was pressed while the Hub couldn't listen is dropped, so an old press never opens a gate later.
 - The token is never logged, and the Hub never shows it again.
 
+## Status
+
+Not released yet: it needs the services of MajorDom Integration SDK 0.6.8, which isn't out. Until then its dependencies
+can't be installed from PyPI, and its checks can't pass.
+
 ## Development
 
 ```sh
