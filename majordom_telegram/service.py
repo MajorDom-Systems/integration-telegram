@@ -11,7 +11,6 @@ from majordom_integration_sdk import SettingsExtraField as Extra
 from pydantic import BaseModel, Field
 
 from .api import API, TelegramApi, TelegramRefused, TelegramUnreachable
-from .automations import MessageAutomations
 
 logger = logging.getLogger(__name__)
 
@@ -142,9 +141,11 @@ class TelegramService(Peripheral["TelegramService.Settings"]):
 
     # Messages
 
-    def add_automations(self, host: Any):
-        """Called by the Hub as it loads the integration, with its `AutomationHost`."""
-        MessageAutomations(host, self.send_message)
+    def action_handlers(self, hub: Any) -> list[Any]:
+        """What it adds to the automations; ``hub`` is the Hub's `Coordinator`, which asks once as it starts."""
+        from .action import TelegramMessageActionHandler  # needs the Hub
+
+        return [TelegramMessageActionHandler(self, hub)]
 
     async def send_message(
         self,

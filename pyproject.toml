@@ -80,6 +80,12 @@ docstring-code-format = true
 "__init__.py" = ["F401"]
 "tests/*" = ["E402"]
 
+# The Hub isn't published: what the action handler takes from it can't be resolved here
+[[tool.ty.overrides]]
+include = ["majordom_telegram/action.py"]
+[tool.ty.overrides.rules]
+unresolved-import = "ignore"
+
 [tool.poe.tasks.install]
 shell = """
 poetry install

@@ -1,0 +1,63 @@
+"""The automation action "send a Telegram message", as one of the Hub's own action handlers. So it works only inside the
+Hub, which gets it through `TelegramService.action_handlers`."""
+
+import asyncio
+import logging
+from functools import partial
+from typing import TYPE_CHECKING, Any
+from uuid import UUID
+
+from majordom_hub.schemas.automation import ActionButton
+from majordom_hub.schemas.automation.meta_actions import _Executable
+from majordom_hub.services.automation.action_handlers import _ActionHandler
+from majordom_hub.services.automation.errors import ItemError
+from pydantic import Field
+
+if TYPE_CHECKING:
+    from .service import TelegramService
+
+logger = logging.getLogger(__name__)
+
+SNAPSHOT_TIMEOUT = 3  # seconds, then the message goes without
+
+
+class TelegramMessageAction(_Executable):
+    text: str = Field(min_length=1, max_length=1000)
+    chats: list[str] | None = None  # their ids in the settings; null: every allowed chat, later ones too
+    buttons: list[ActionButton] = Field([], max_length=3)  # one of them works, once
+    buttons_expire_seconds: int = Field(3600, ge=60, le=86_400)
+    camera_id: UUID | None = None  # the device whose snapshot goes with it
+    is_silent: bool = False
+
+
+class TelegramMessageActionHandler(_ActionHandler):
+    def __init__(self, telegram: "TelegramService", hub: Any):
+        self._telegram, self._hub = telegram, hub
+
+    def get_action_type(self) -> type[TelegramMessageAction]:
+        return TelegramMessageAction
+
+    async def execute(self, action: TelegramMessageAction):
+        try:
+            await self._telegram.send_message(
+                action.text,
+                chats=action.chats,
+                buttons=[(button.label, partial(self._run, button.action)) for button in action.buttons],
+                buttons_expire_seconds=action.buttons_expire_seconds,
+                picture=await self._snapshot(action.camera_id) if action.camera_id else None,
+                is_silent=action.is_silent,
+            )
+        except ConnectionError as error:  # not delivered, its text says why
+            raise ItemError(str(error)) from error
+
+    async def _run(self, action: _Executable) -> tuple[bool, str]:
+        result = await self._hub.action_runner.run(action)
+        return result.status == "done", result.text
+
+    async def _snapshot(self, camera_id: UUID) -> bytes | None:
+        try:
+            async with asyncio.timeout(SNAPSHOT_TIMEOUT):
+                return (await self._hub.cameras.snapshot(camera_id)).data
+        except Exception as error:  # the message matters more
+            logger.warning(f"A message goes without the snapshot of {camera_id}: {error or type(error).__name__}")
+            return None
