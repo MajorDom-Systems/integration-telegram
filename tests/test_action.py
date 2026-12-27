@@ -26,6 +26,7 @@ HUB = {
     "schemas.automation.meta_actions": {"_Executable": BaseModel},
     "services.automation.action_handlers": {"_ActionHandler": object},
     "services.automation.errors": {"ItemError": ItemError},
+    "services.automation.item_info": {"ItemInfo": lambda *shown, **more: (*shown, more)},
 }
 
 

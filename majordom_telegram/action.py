@@ -11,6 +11,7 @@ from majordom_hub.schemas.automation import ActionButton
 from majordom_hub.schemas.automation.meta_actions import _Executable
 from majordom_hub.services.automation.action_handlers import _ActionHandler
 from majordom_hub.services.automation.errors import ItemError
+from majordom_hub.services.automation.item_info import ItemInfo
 from pydantic import Field
 
 if TYPE_CHECKING:
@@ -22,15 +23,24 @@ SNAPSHOT_TIMEOUT = 3  # seconds, then the message goes without
 
 
 class TelegramMessageAction(_Executable):
-    text: str = Field(min_length=1, max_length=1000)
-    chats: list[str] | None = None  # their ids in the settings; null: every allowed chat, later ones too
-    buttons: list[ActionButton] = Field([], max_length=3)  # one of them works, once
-    buttons_expire_seconds: int = Field(3600, ge=60, le=86_400)
-    camera_id: UUID | None = None  # the device whose snapshot goes with it
-    is_silent: bool = False
+    text: str = Field(title="Text", min_length=1, max_length=1000)
+    chats: list[str] | None = Field(
+        None,
+        title="Chat IDs",
+        description="From Telegram's settings.",
+        json_schema_extra={"nullTitle": "Every allowed chat"},
+    )
+    buttons: list[ActionButton] = Field([], title="Buttons", description="One of them works, once.", max_length=3)
+    buttons_expire_seconds: int = Field(3600, title="Buttons work for, in seconds", ge=60, le=86_400)
+    camera_id: UUID | None = Field(
+        None, title="Picture from", json_schema_extra={"picker": "camera", "nullTitle": "No picture"}
+    )
+    is_silent: bool = Field(False, title="Without a sound")
 
 
 class TelegramMessageActionHandler(_ActionHandler):
+    info = ItemInfo("Telegram message", "paperplane", "Telegram: {text}", integration="telegram")  # for the app's form
+
     def __init__(self, telegram: "TelegramService", hub: Any):
         self._telegram, self._hub = telegram, hub
 
