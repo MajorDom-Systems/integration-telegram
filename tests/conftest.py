@@ -14,7 +14,7 @@ HOME, COURIERS = {"id": 11, "type": "private", "first_name": "Ann"}, {"id": -22,
 
 @pytest.fixture(autouse=True)
 def quick(monkeypatch):
-    monkeypatch.setattr(service, "RETRY_DELAYS", (0.01,))
+    monkeypatch.setattr(service, "RETRY_DELAY", 0.01)
 
 
 @pytest.fixture

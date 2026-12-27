@@ -70,10 +70,7 @@ class FakeTelegram:
             request.transport.close()
             return web.Response()
         method = request.match_info["method"]
-        if request.content_type == "application/json":
-            parameters = await request.json()
-        else:
-            parameters = {name: await self._field(value) for name, value in (await request.post()).items()}
+        parameters = {name: self._field(value) for name, value in (await request.post()).items()}
         self.calls.append((method, parameters))
         if request.match_info["token"] != TOKEN:
             return self._json({"ok": False, "error_code": 401, "description": "Unauthorized"})
@@ -81,7 +78,7 @@ class FakeTelegram:
             return self._json(refusals.pop(0))
         return self._json({"ok": True, "result": await self._result(method, parameters)})
 
-    async def _field(self, value: Any) -> Any:
+    def _field(self, value: Any) -> Any:
         if isinstance(value, web.FileField):
             return value.file.read()
         try:
@@ -100,11 +97,14 @@ class FakeTelegram:
             case "getUpdates":
                 return await self._updates(parameters.get("offset"), parameters["timeout"])
             case "sendMessage" | "sendPhoto":
-                return {"message_id": self._id(), "chat": {"id": parameters["chat_id"]}}
+                photo = {"photo": [{}]} if method == "sendPhoto" else {}
+                return {"message_id": self._id(), "chat": {"id": parameters["chat_id"]}} | photo
         return True
 
     async def _updates(self, offset: int | None, timeout: float) -> list[dict[str, Any]]:
-        if offset is not None:  # everything before it is confirmed: gone
+        if offset == -1:  # only the last one, the others are forgotten
+            self.pending = self.pending[-1:]
+        elif offset is not None:  # everything before it is confirmed: gone
             self.pending = [update for update in self.pending if update["update_id"] >= offset]
         if not self.pending and timeout:
             self._news.clear()
