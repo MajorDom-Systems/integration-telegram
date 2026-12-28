@@ -9,6 +9,7 @@ from uuid import UUID
 
 from majordom_hub.schemas.automation import ActionButton, SceneId
 from majordom_hub.schemas.automation.meta_actions import _Executable
+from majordom_hub.schemas.base import iter_items
 from majordom_hub.services.automation.action_handlers import _ActionHandler
 from majordom_hub.services.automation.errors import ItemError
 from pydantic import ConfigDict, Field
@@ -63,11 +64,15 @@ class TelegramMessageActionHandler(_ActionHandler):
 
     async def _run(self, action: _Executable) -> tuple[bool, str]:
         await self._hub.automation_service.execute_one(action)  # keeps an error on the action, or on a scene's step
-        error = action.last_error
-        if not error and isinstance(action, SceneId):
-            scene = self._hub.automation_repository.get_scene(action.scene_id)
-            error = next((step.last_error for step in scene.executables if step.last_error), None)
+        error = self._error(action)
         return not error, f"Failed: {error}" if error else "Done"
+
+    def _error(self, action: _Executable) -> str | None:
+        """The first one, also of a step inside a condition or a scene of the scene."""
+        if action.last_error or not isinstance(action, SceneId):
+            return action.last_error
+        steps = iter_items(self._hub.automation_repository.get_scene(action.scene_id))
+        return next((error for step in steps if (error := self._error(step))), None)
 
     async def _snapshot(self, camera_id: UUID) -> bytes | None:
         try:

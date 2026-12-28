@@ -32,6 +32,7 @@ class ItemError(Exception):
 HUB = {
     "schemas.automation": {"ActionButton": ActionButton, "SceneId": SceneId},
     "schemas.automation.meta_actions": {"_Executable": BaseModel},
+    "schemas.base": {"iter_items": lambda scene: scene.executables},
     "services.automation.action_handlers": {"_ActionHandler": object},
     "services.automation.errors": {"ItemError": ItemError},
 }
@@ -90,8 +91,9 @@ async def test_a_scene_says_which_step_failed(hub, send, execute):
     await execute(buttons=[{"label": "Good night", "action": SceneId(scene_id="night")}])
     ((_, run),) = send.await_args.kwargs["buttons"]
     assert await run() == (True, "Done")
-    scene = SimpleNamespace(executables=[Action(), Action(last_error="Device not found")])
-    hub.automation_repository.get_scene = lambda id: scene
+    broken = SimpleNamespace(executables=[Action(), Action(last_error="Device not found")])
+    outer = SimpleNamespace(executables=[Action(), SceneId(scene_id="inner")])
+    hub.automation_repository.get_scene = {"night": outer, "inner": broken}.get
     assert await run() == (False, "Failed: Device not found")
 
 
