@@ -7,12 +7,11 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from majordom_hub.schemas.automation import ActionButton
+from majordom_hub.schemas.automation import ActionButton, SceneId
 from majordom_hub.schemas.automation.meta_actions import _Executable
 from majordom_hub.services.automation.action_handlers import _ActionHandler
 from majordom_hub.services.automation.errors import ItemError
-from majordom_hub.services.automation.item_info import ItemInfo
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 if TYPE_CHECKING:
     from .service import TelegramService
@@ -23,6 +22,10 @@ SNAPSHOT_TIMEOUT = 3  # seconds, then the message goes without
 
 
 class TelegramMessageAction(_Executable):
+    model_config = ConfigDict(  # for the app's form
+        title="Telegram message", json_schema_extra={"summary": "Telegram: {text}", "integration": "telegram"}
+    )
+
     text: str = Field(title="Text", min_length=1, max_length=1000)
     chats: list[str] | None = Field(
         None,
@@ -39,8 +42,6 @@ class TelegramMessageAction(_Executable):
 
 
 class TelegramMessageActionHandler(_ActionHandler):
-    info = ItemInfo("Telegram message", "paperplane", "Telegram: {text}", integration="telegram")  # for the app's form
-
     def __init__(self, telegram: "TelegramService", hub: Any):
         self._telegram, self._hub = telegram, hub
 
@@ -61,8 +62,12 @@ class TelegramMessageActionHandler(_ActionHandler):
             raise ItemError(str(error)) from error
 
     async def _run(self, action: _Executable) -> tuple[bool, str]:
-        result = await self._hub.action_runner.run(action)
-        return result.status == "done", result.text
+        await self._hub.automation_service.execute_one(action)  # keeps an error on the action, or on a scene's step
+        error = action.last_error
+        if not error and isinstance(action, SceneId):
+            scene = self._hub.automation_repository.get_scene(action.scene_id)
+            error = next((step.last_error for step in scene.executables if step.last_error), None)
+        return not error, f"Failed: {error}" if error else "Done"
 
     async def _snapshot(self, camera_id: UUID) -> bytes | None:
         try:

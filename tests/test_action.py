@@ -14,7 +14,15 @@ from majordom_telegram import MessageError, TelegramService
 
 class ActionButton(BaseModel):
     label: str
-    action: str
+    action: Any
+
+
+class Action(BaseModel):
+    last_error: str | None = None
+
+
+class SceneId(Action):
+    scene_id: str
 
 
 class ItemError(Exception):
@@ -22,11 +30,10 @@ class ItemError(Exception):
 
 
 HUB = {
-    "schemas.automation": {"ActionButton": ActionButton},
+    "schemas.automation": {"ActionButton": ActionButton, "SceneId": SceneId},
     "schemas.automation.meta_actions": {"_Executable": BaseModel},
     "services.automation.action_handlers": {"_ActionHandler": object},
     "services.automation.errors": {"ItemError": ItemError},
-    "services.automation.item_info": {"ItemInfo": lambda *shown, **more: (*shown, more)},
 }
 
 
@@ -40,9 +47,9 @@ def hub(monkeypatch) -> SimpleNamespace:
         module = ModuleType(f"majordom_hub.{name}")
         vars(module).update(content)
         monkeypatch.setitem(sys.modules, module.__name__, module)
-    done = SimpleNamespace(status="done", text="Done")
     return SimpleNamespace(
-        action_runner=SimpleNamespace(run=AsyncMock(return_value=done)),
+        automation_service=SimpleNamespace(execute_one=AsyncMock()),
+        automation_repository=SimpleNamespace(get_scene=lambda id: SimpleNamespace(executables=[Action(), Action()])),
         cameras=SimpleNamespace(snapshot=AsyncMock(return_value=SimpleNamespace(data=b"jpeg"))),
     )
 
@@ -66,16 +73,26 @@ def execute(hub, send, monkeypatch):
 
 
 async def test_sends_the_message_and_runs_the_button_pressed(hub, send, execute):
-    buttons = [{"label": "Open gates", "action": "gates"}]
+    gates = Action()
+    buttons = [{"label": "Open gates", "action": gates}]
     await execute(chats=["2"], buttons=buttons, buttons_expire_seconds=600, is_silent=True)
     (call,) = send.await_args_list
     ((label, run),) = call.kwargs.pop("buttons")
     assert (call.args, label) == (("Delivery",), "Open gates")
     assert call.kwargs == {"chats": ["2"], "buttons_expire_seconds": 600, "picture": None, "is_silent": True}
     assert await run() == (True, "Done")
-    hub.action_runner.run.assert_awaited_once_with("gates")
-    hub.action_runner.run.return_value = SimpleNamespace(status="no_answer", text="No answer, please check")
-    assert await run() == (False, "No answer, please check")
+    hub.automation_service.execute_one.assert_awaited_once_with(gates)
+    gates.last_error = "The device doesn't answer"
+    assert await run() == (False, "Failed: The device doesn't answer")
+
+
+async def test_a_scene_says_which_step_failed(hub, send, execute):
+    await execute(buttons=[{"label": "Good night", "action": SceneId(scene_id="night")}])
+    ((_, run),) = send.await_args.kwargs["buttons"]
+    assert await run() == (True, "Done")
+    scene = SimpleNamespace(executables=[Action(), Action(last_error="Device not found")])
+    hub.automation_repository.get_scene = lambda id: scene
+    assert await run() == (False, "Failed: Device not found")
 
 
 async def test_what_isnt_delivered_is_the_actions_error(send, execute):
